@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: indexer
+      POSTGRES_PASSWORD: indexer
+      POSTGRES_DB: solana_indexer
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U indexer -d solana_indexer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  indexer:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://indexer:indexer@db:5432/solana_indexer
+      RPC_URL: ${RPC_URL:-https://api.mainnet-beta.solana.com}
+      PROGRAM_ID: ${PROGRAM_ID:-JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4}
+      IDL_PATH: ./idl/jupiter_v6.json
+      PORT: "3000"
+      NODE_ENV: production
+      BATCH_SIZE: "5"
+      CONCURRENCY: "1"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./idl:/app/idl:ro
+
+volumes:
+  pgdata:
